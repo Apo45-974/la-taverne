@@ -1,6 +1,6 @@
-const CACHE='la-taverne-pwa-v7';
+const CACHE='la-taverne-pwa-v8';
 const scope=self.registration.scope;
-const files=['index.html','pex.html','classes.html','raids.html','celestia.html','planning.html','logo-calendrier.webp','pwa.js','manifest.webmanifest','logo-taverne.webp','logo-taverne-32.png','logo-taverne-180.png','logo-taverne-192.png','logo-taverne-512.png'].map(p=>new URL(p,scope).href);
+const files=['index.html','pex.html','classes.html','raids.html','celestia.html','planning.html','logo-calendrier.webp','logo-celestia.webp','pwa.js','manifest.webmanifest','logo-taverne.webp','logo-taverne-32.png','logo-taverne-180.png','logo-taverne-192.png','logo-taverne-512.png'].map(p=>new URL(p,scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(files.map(u=>new Request(u,{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('la-taverne-pwa-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
