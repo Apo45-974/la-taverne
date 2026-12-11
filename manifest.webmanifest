@@ -1,0 +1,40 @@
+{
+  "id": "./",
+  "name": "La Taverne — Guides WoW",
+  "short_name": "La Taverne",
+  "lang": "fr",
+  "description": "Guides PEX, classes et stratégies de raid pour Celestia-WoW.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050b19",
+  "theme_color": "#10152c",
+  "icons": [
+    {
+      "src": "./pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Guide de PEX",
+      "url": "./pex.html"
+    },
+    {
+      "name": "Classes",
+      "url": "./classes.html"
+    },
+    {
+      "name": "Raids",
+      "url": "./raids.html"
+    }
+  ]
+}
