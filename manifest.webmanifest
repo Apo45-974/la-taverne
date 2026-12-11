@@ -35,6 +35,10 @@
     {
       "name": "Raids",
       "url": "./raids.html"
+    },
+    {
+      "name": "Nouveautés Celestia",
+      "url": "./celestia.html"
     }
   ]
 }
