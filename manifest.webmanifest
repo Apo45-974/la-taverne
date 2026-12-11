@@ -25,6 +25,10 @@
   ],
   "shortcuts": [
     {
+      "name": "Planning de raid",
+      "url": "./planning.html"
+    },
+    {
       "name": "Guide de PEX",
       "url": "./pex.html"
     },
