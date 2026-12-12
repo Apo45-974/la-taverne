@@ -14,3 +14,16 @@ sync();
 if('serviceWorker' in navigator&&window.isSecureContext){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(status)status.textContent='Les guides sont prêts pour une consultation hors connexion. Certaines images externes nécessitent une première consultation en ligne.'}).catch(()=>{if(status)status.textContent='Le mode hors connexion n’est pas encore disponible. Réessaie avec une connexion Internet.'})}
 else if(status)status.textContent='Le mode hors connexion n’est pas pris en charge par ce navigateur.';
 })();
+// Mon Espace Taverne
+(() => {
+  const url = "https://la-taverne-espace.sebastien-rabut974.workers.dev/";
+  document.querySelectorAll("nav.guild-nav").forEach(nav => {
+    if (nav.querySelector('a[href="'+url+'"]')) return;
+    const link = document.createElement("a");
+    link.href = url;
+    link.innerHTML = '<span class="nav-icon" aria-hidden="true">👤<img src="./logo-taverne-192.png" alt=""></span><span>Mon Espace Taverne</span>';
+    link.style.gridColumn = "1 / -1";
+    link.style.borderColor = "#b78aff";
+    nav.appendChild(link);
+  });
+})();
