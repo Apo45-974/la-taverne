@@ -55,6 +55,7 @@ function page(content) {
   font: bold 16px system-ui;cursor:pointer}
   label{display:block;text-align:left;margin:16px 0;color:#d9eaff} input:not([type=checkbox]),select{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #7188b5;border-radius:10px;background:#0c142b;color:#e3f5ff;font:16px system-ui} .check{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.check input{width:20px;height:20px;flex-shrink:0;accent-color:#a99df7} article{background:#0d162a;border:1px solid #53688e;border-radius:14px;padding:14px;margin-top:18px} h3{color:#d7baff;margin:6px 0} .actions{display:flex;gap:8px}.actions a{padding:10px;font-size:14px}.visibility{font-size:13px;margin:6px 0}
   .chip{display:inline-block;padding:4px 9px;margin:5px 3px;border:1px solid #7188b5;border-radius:20px;font-size:13px;color:#d9eaff}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stats div{padding:10px 4px;background:#0d162a;border:1px solid #53688e;border-radius:10px}.stats strong{font-size:24px;color:#b9edff}
+  .character-name{display:flex;align-items:center;justify-content:center;gap:10px;overflow-wrap:anywhere}.character-name .class-icon{width:36px;height:36px;flex-shrink:0;border-radius:7px;border:1px solid currentColor;object-fit:cover}
   </style></head><body><main>
   <img src="https://la-taverne-wow.fr/logo-taverne-192.png" alt="La Taverne">
   <h1>Mon Espace Taverne</h1>
@@ -66,7 +67,7 @@ function page(content) {
       "Cache-Control":"no-store",
       "X-Content-Type-Options":"nosniff",
       "Referrer-Policy":"same-origin",
-      "Content-Security-Policy":"default-src 'none'; img-src https://la-taverne-wow.fr; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
+      "Content-Security-Policy":"default-src 'none'; img-src https://la-taverne-wow.fr https://wow.zamimg.com; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
     }
   });
 }
@@ -88,7 +89,7 @@ const e = escape;
 const option = (v, selected) => '<option value="'+e(v)+'"'+(v===selected?' selected':'')+'>'+e(v)+'</option>';
 
 const classStyle = {
-"Guerrier":["#C79C6E","⚔️"],"Paladin":["#F58CBA","🔨"],"Chasseur":["#ABD473","🏹"],"Voleur":["#FFF569","🗡️"],"Prêtre":["#FFFFFF","✨"],"Chevalier de la mort":["#C41F3B","💀"],"Chaman":["#0070DE","⚡"],"Mage":["#69CCF0","❄️"],"Démoniste":["#9482C9","🔥"],"Druide":["#FF7D0A","🌿"]};
+"Guerrier":["#C79C6E","warrior"],"Paladin":["#F58CBA","paladin"],"Chasseur":["#ABD473","hunter"],"Voleur":["#FFF569","rogue"],"Prêtre":["#FFFFFF","priest"],"Chevalier de la mort":["#C41F3B","deathknight"],"Chaman":["#0070DE","shaman"],"Mage":["#69CCF0","mage"],"Démoniste":["#9482C9","warlock"],"Druide":["#FF7D0A","druid"]};
 const roles=["Tank","Heal","DPS"];
 const jobs=["Aucun","Alchimie","Couture","Enchantement","Forge","Herboristerie","Ingénierie","Joaillerie","Calligraphie","Dépeçage","Minage","Travail du cuir"];
 const fields="c.*,d.role,d.gs,d.job1,d.job2";
@@ -149,9 +150,9 @@ async function members(request, env, session, url) {
   }
   if(request.method!=="GET") return new Response("Méthode refusée",{status:405});
   const card = c => {
-    const [color,icon]=classStyle[c.class]||["#d7baff","⚔️"];
+    const [color,icon]=classStyle[c.class]||["#d7baff",""];
     const professions=[c.job1,c.job2].filter(v=>v&&v!=="Aucun");
-    return '<article style="border-left:4px solid '+color+'"><h3 style="color:'+color+'">'+icon+' '+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(e).join(' · '):'Non renseignés')+'</p></article>';
+    return '<article style="border-left:4px solid '+color+'"><h3 class="character-name" style="color:'+color+'">'+(icon?'<img class="class-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(e).join(' · '):'Non renseignés')+'</p></article>';
   };
   if(path==="/roster"){
     const rows=(await db.prepare("SELECT c.name,c.race,c.class,c.spec,c.level,c.is_main,d.role,d.gs,d.job1,d.job2 FROM "+joined+" WHERE c.visible=1 ORDER BY c.is_main DESC,c.name").all()).results;
