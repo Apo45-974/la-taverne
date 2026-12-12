@@ -121,12 +121,47 @@ async function members(request, env, session, url) {
     )`),
     db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS one_main ON characters(owner_id) WHERE is_main=1"),
     db.prepare("CREATE TABLE IF NOT EXISTS character_details (character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, role TEXT NOT NULL, gs INTEGER, job1 TEXT NOT NULL, job2 TEXT NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS raid_intentions (event_id TEXT NOT NULL, owner_id TEXT NOT NULL, character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, PRIMARY KEY(event_id,owner_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS profession_details (character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,skill1 INTEGER,special1 TEXT,recipes1 TEXT,skill2 INTEGER,special2 TEXT,recipes2 TEXT)")
   ]);
   const path = url.pathname;
   const lookup = id => db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.id=? AND c.owner_id=?").bind(id, owner).first();
   const back = '<a href="/">Retour à mon espace</a>';
   const error = msg => page('<h2>Attention</h2><p>'+e(msg)+'</p>'+back);
+  if(path==="/raids" || path==="/raids/signup" || path==="/raids/cancel"){
+    if(request.method==="POST" && request.headers.get("Origin")!==BASE) return new Response("Accès refusé",{status:403});
+    let events;
+    try {
+      const response=await fetch("https://la-taverne-wow.fr/raid-events.json",{headers:{Accept:"application/json"},cf:{cacheTtl:60}});
+      if(!response.ok) throw Error("planning");
+      const data=await response.json();
+      if(!Array.isArray(data.events)) throw Error("format");
+      events=data.events.filter(x=>x && typeof x.id==="string" && /^\d{17,20}$/.test(x.id) && typeof x.title==="string" && Date.parse(x.start)>Date.now()).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+    } catch {return error("Planning Discord temporairement indisponible. Réessaie plus tard.");}
+    if(request.method==="POST"){
+      const f=await request.formData(), event=events.find(x=>x.id===f.get("event"));
+      if(!event) return error("Ce raid n’est plus disponible.");
+      if(path==="/raids/cancel"){
+        await db.prepare("DELETE FROM raid_intentions WHERE event_id=? AND owner_id=?").bind(event.id,owner).run();
+      }else if(path==="/raids/signup"){
+        const c=await lookup(String(f.get("character")||""));
+        if(!c || !c.visible || !roles.includes(roleOf(c))) return error("Choisis un personnage partagé avec un rôle renseigné.");
+        await db.prepare("INSERT INTO raid_intentions(event_id,owner_id,character_id) VALUES(?,?,?) ON CONFLICT(event_id,owner_id) DO UPDATE SET character_id=excluded.character_id").bind(event.id,owner,c.id).run();
+      }else return new Response("Introuvable",{status:404});
+      return redirect(BASE+"/raids");
+    }
+    if(request.method!=="GET" || path!=="/raids") return new Response("Introuvable",{status:404});
+    const mine=(await db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.owner_id=? AND c.visible=1 ORDER BY c.is_main DESC,c.name").bind(owner).all()).results.filter(c=>roles.includes(roleOf(c)));
+    const blocks=[];
+    for(const ev of events){
+      const people=(await db.prepare("SELECT c.id,c.name,c.class,c.is_main,c.level,d.role,d.gs,i.owner_id FROM raid_intentions i JOIN characters c ON c.id=i.character_id AND c.owner_id=i.owner_id LEFT JOIN character_details d ON c.id=d.character_id WHERE i.event_id=? AND c.visible=1 ORDER BY c.name COLLATE NOCASE").bind(ev.id).all()).results;
+      const my=people.find(c=>c.owner_id===owner);
+      const dt=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(ev.start));
+      const format=c=>{const [color,icon]=classStyle[c.class]||["#d7baff",""];return '<div class="artisan"><span style="color:'+color+'">'+(icon?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</span><small>'+e(c.class)+' · '+(c.is_main?'Main':'Reroll')+' · GS '+e(c.gs??"non renseigné")+'</small></div>'};
+      blocks.push('<article><h3>'+e(ev.title)+'</h3><p>'+e(dt)+' (heure de Paris)</p><p>Discord : '+(Number.isSafeInteger(ev.signUpCount)?ev.signUpCount:'non renseigné')+' inscrit(s) · Places disponibles : non communiquées</p><p>'+people.length+' intention(s) sur La Taverne</p>'+[...roles,"Non renseigné"].map(r=>{const group=people.filter(c=>roleOf(c)===r);return '<h3>'+e(r)+' ('+group.length+')</h3>'+group.map(format).join("")}).join("")+(mine.length?'<form method="post" action="/raids/signup"><input type="hidden" name="event" value="'+e(ev.id)+'"><label>Mon personnage<select name="character" required>'+mine.map(c=>'<option value="'+e(c.id)+'"'+(my?.id===c.id?' selected':'')+'>'+e(c.name+' · '+roleOf(c)+(c.is_main?' · Main':' · Reroll'))+'</option>').join("")+'</select></label><button>'+(my?'Modifier mon intention':'Enregistrer mon intention')+'</button></form>':'<p>Partage un personnage et renseigne son rôle pour participer.</p>')+(my?'<form method="post" action="/raids/cancel"><input type="hidden" name="event" value="'+e(ev.id)+'"><button>Retirer mon intention</button></form>':'')+'<a href="https://discord.com/channels/1565496080773292193/1565502615972880464/'+e(ev.id)+'">Confirmer mon inscription sur Discord</a></article>');
+    }
+    return page('<h2>⚔️ Planning des raids</h2><p>Raids importés de Raid-Helper. Les intentions ci-dessous sont propres à La Taverne et ne sont pas envoyées à Discord. Confirme toujours ton inscription sur Discord.</p>'+ (blocks.join("")||'<p>Aucun raid à venir.</p>')+back);
+  }
   if (request.method === "POST") {
     if(request.headers.get("Origin") !== BASE) return new Response("Accès refusé",{status:403});
     const f = await request.formData();
@@ -201,7 +236,7 @@ async function members(request, env, session, url) {
     return page('<h2>Supprimer '+e(c.name)+' ?</h2><p>Cette action est définitive.</p><form method="post" action="/characters/delete"><input type="hidden" name="id" value="'+e(c.id)+'"><label class="check"><input type="checkbox" name="confirm" value="yes" required> Je confirme</label><button>Supprimer</button></form>'+back);
   }
   const rows=(await db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.owner_id=? ORDER BY c.is_main DESC,c.name").bind(owner).all()).results;
-  return page('<h2>Bienvenue, '+e(session.username)+' !</h2><p>⚔️ Ton accès membre est validé.</p><h2>Mes personnages</h2>'+ (rows.map(c=>card(c)+'<p class="visibility">'+(c.visible?'Visible dans le roster':'Privé')+'</p><div class="actions"><a href="/characters/edit?id='+e(c.id)+'">Modifier</a><a href="/characters/delete?id='+e(c.id)+'">Supprimer</a></div>').join("")||'<p>Ajoute ton premier personnage !</p>')+'<a href="/characters/new">＋ Ajouter un personnage</a><a href="/roster">🛡️ Roster de la guilde</a><a href="/metiers">🔨 Métiers de la guilde</a><form method="post" action="/auth/logout"><button>Se déconnecter</button></form>');
+  return page('<h2>Bienvenue, '+e(session.username)+' !</h2><p>⚔️ Ton accès membre est validé.</p><h2>Mes personnages</h2>'+ (rows.map(c=>card(c)+'<p class="visibility">'+(c.visible?'Visible dans le roster':'Privé')+'</p><div class="actions"><a href="/characters/edit?id='+e(c.id)+'">Modifier</a><a href="/characters/delete?id='+e(c.id)+'">Supprimer</a></div>').join("")||'<p>Ajoute ton premier personnage !</p>')+'<a href="/characters/new">＋ Ajouter un personnage</a><a href="/roster">🛡️ Roster de la guilde</a><a href="/metiers">🔨 Métiers de la guilde</a><a href="/raids">⚔️ Planning des raids</a><form method="post" action="/auth/logout"><button>Se déconnecter</button></form>');
 }
 
 export default {
