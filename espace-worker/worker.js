@@ -119,7 +119,7 @@ async function members(request, env, session, url) {
     const level=Number(f.get("level"));
     const main=f.get("main")==="yes"?1:0;
     const visible=f.get("visible")==="yes"?1:0;
-    if(!/^[\\p{L}][\\p{L}' -]{1,23}$/u.test(name)||!races.includes(race)||!Object.hasOwn(classes,cl)||!classes[cl].includes(spec)||!Number.isInteger(level)||level<1||level>80) return error("Vérifie les informations du personnage.");
+    if(!/^[\p{L}][\p{L}' -]{1,23}$/u.test(name)||!races.includes(race)||!Object.hasOwn(classes,cl)||!classes[cl].includes(spec)||!Number.isInteger(level)||level<1||level>80) return error("Vérifie les informations du personnage.");
     if(id && !await lookup(id)) return error("Personnage introuvable.");
     if(!id && (await db.prepare("SELECT COUNT(*) AS n FROM characters WHERE owner_id=?").bind(owner).first()).n>=30) return error("Limite de 30 personnages atteinte.");
     const duplicate=await db.prepare("SELECT id FROM characters WHERE owner_id=? AND name=? COLLATE NOCASE AND id<>?").bind(owner,name,id).first();
