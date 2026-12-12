@@ -57,6 +57,7 @@ function page(content) {
   .chip{display:inline-block;padding:4px 9px;margin:5px 3px;border:1px solid #7188b5;border-radius:20px;font-size:13px;color:#d9eaff}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stats div{padding:10px 4px;background:#0d162a;border:1px solid #53688e;border-radius:10px}.stats strong{font-size:24px;color:#b9edff}
   .character-name{display:flex;align-items:center;justify-content:center;gap:10px;overflow-wrap:anywhere}.character-name .class-icon{width:36px;height:36px;flex-shrink:0;border-radius:7px;border:1px solid currentColor;object-fit:cover}
   .job-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;margin:4px;border:1px solid #53688e;border-radius:9px;color:#e3f5ff;font-size:14px}.job-icon{width:26px;height:26px;border-radius:5px;object-fit:cover;flex-shrink:0;vertical-align:middle}.artisan{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 0;border-top:1px solid #344565;text-align:left}.artisan span{display:flex;align-items:center;gap:8px;font-weight:bold;overflow-wrap:anywhere;max-width:100%}.artisan small{color:#c0cfe8}.job-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.job-heading .job-badge{font-size:16px;margin:0;border:0;padding:0}
+  .artisan span{flex-wrap:wrap}.artisan .main-label{font-size:13px;font-weight:normal;font-style:normal;color:#c0cfe8}
   </style></head><body><main>
   <img src="https://la-taverne-wow.fr/logo-taverne-192.png" alt="La Taverne">
   <h1>Mon Espace Taverne</h1>
@@ -95,7 +96,7 @@ const roles=["Tank","Heal","DPS"];
 const jobs=["Aucun","Alchimie","Couture","Enchantement","Forge","Herboristerie","Ingénierie","Joaillerie","Calligraphie","Dépeçage","Minage","Travail du cuir"];
 const jobIcons={"Alchimie":"trade_alchemy","Couture":"trade_tailoring","Enchantement":"trade_engraving","Forge":"trade_blacksmithing","Herboristerie":"spell_nature_naturetouchgrow","Ingénierie":"trade_engineering","Joaillerie":"inv_misc_gem_01","Calligraphie":"inv_inscription_tradeskill01","Dépeçage":"inv_misc_pelt_wolf_01","Minage":"trade_mining","Travail du cuir":"trade_leatherworking"};
 const jobBadge=j=>'<span class="job-badge">'+(jobIcons[j]?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/'+jobIcons[j]+'.jpg" alt="">':'')+e(j)+'</span>';
-const artisan=c=>{const [color,icon]=classStyle[c.class]||["#d7baff",""];return '<div class="artisan"><span style="color:'+color+'">'+(icon?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</span><small>'+e(c.class)+' · Niv. '+e(c.level)+'</small></div>'};
+const artisan=c=>{const [color,icon]=classStyle[c.class]||["#d7baff",""];return '<div class="artisan"><span style="color:'+color+'">'+(icon?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+(c.is_main?'': ' <em class="main-label">('+e(c.main_name||"Main non renseigné ou privé")+')</em>')+'</span><small>'+e(c.class)+' · Niv. '+e(c.level)+'</small></div>'};
 const fields="c.*,d.role,d.gs,d.job1,d.job2";
 const joined="characters c LEFT JOIN character_details d ON c.id=d.character_id";
 const roleOf=c=>roles.includes(c.role)?c.role:"Non renseigné";
@@ -159,7 +160,7 @@ async function members(request, env, session, url) {
     return '<article style="border-left:4px solid '+color+'"><h3 class="character-name" style="color:'+color+'">'+(icon?'<img class="class-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(jobBadge).join(' '):'Non renseignés')+'</p></article>';
   };
   if(path==="/metiers"){
-    const rows=(await db.prepare("SELECT c.name,c.class,c.level,d.job1,d.job2 FROM "+joined+" WHERE c.visible=1 ORDER BY c.name COLLATE NOCASE").all()).results;
+    const rows=(await db.prepare("SELECT c.name,c.class,c.level,c.is_main,d.job1,d.job2,(SELECT m.name FROM characters m WHERE m.owner_id=c.owner_id AND m.is_main=1 AND m.visible=1) AS main_name FROM "+joined+" WHERE c.visible=1 ORDER BY c.name COLLATE NOCASE").all()).results;
     const selected=url.searchParams.get("job")||"Tous";
     const list=jobs.filter(j=>j!=="Aucun");
     const groups=list.map(j=>({job:j,people:rows.filter(c=>c.job1===j||c.job2===j)}));
