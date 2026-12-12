@@ -1,0 +1,10 @@
+name = "la-taverne-espace"
+main = "worker.js"
+compatibility_date = "2026-12-12"
+workers_dev = true
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "la-taverne-db"
+database_id = "418833a9-f343-4cb3-ba49-efa663bbe87c"
