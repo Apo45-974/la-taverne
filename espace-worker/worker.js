@@ -54,6 +54,7 @@ function page(content) {
   color:#081326;text-decoration:none;border:0;border-radius:12px;
   font: bold 16px system-ui;cursor:pointer}
   label{display:block;text-align:left;margin:16px 0;color:#d9eaff} input:not([type=checkbox]),select{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #7188b5;border-radius:10px;background:#0c142b;color:#e3f5ff;font:16px system-ui} .check{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.check input{width:20px;height:20px;flex-shrink:0;accent-color:#a99df7} article{background:#0d162a;border:1px solid #53688e;border-radius:14px;padding:14px;margin-top:18px} h3{color:#d7baff;margin:6px 0} .actions{display:flex;gap:8px}.actions a{padding:10px;font-size:14px}.visibility{font-size:13px;margin:6px 0}
+  .chip{display:inline-block;padding:4px 9px;margin:5px 3px;border:1px solid #7188b5;border-radius:20px;font-size:13px;color:#d9eaff}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stats div{padding:10px 4px;background:#0d162a;border:1px solid #53688e;border-radius:10px}.stats strong{font-size:24px;color:#b9edff}
   </style></head><body><main>
   <img src="https://la-taverne-wow.fr/logo-taverne-192.png" alt="La Taverne">
   <h1>Mon Espace Taverne</h1>
@@ -86,6 +87,15 @@ const races = ["Humain","Nain","Elfe de la nuit","Gnome","Draeneï","Orc","Mort-
 const e = escape;
 const option = (v, selected) => '<option value="'+e(v)+'"'+(v===selected?' selected':'')+'>'+e(v)+'</option>';
 
+const classStyle = {
+"Guerrier":["#C79C6E","⚔️"],"Paladin":["#F58CBA","🔨"],"Chasseur":["#ABD473","🏹"],"Voleur":["#FFF569","🗡️"],"Prêtre":["#FFFFFF","✨"],"Chevalier de la mort":["#C41F3B","💀"],"Chaman":["#0070DE","⚡"],"Mage":["#69CCF0","❄️"],"Démoniste":["#9482C9","🔥"],"Druide":["#FF7D0A","🌿"]};
+const roles=["Tank","Heal","DPS"];
+const jobs=["Aucun","Alchimie","Couture","Enchantement","Forge","Herboristerie","Ingénierie","Joaillerie","Calligraphie","Dépeçage","Minage","Travail du cuir"];
+const fields="c.*,d.role,d.gs,d.job1,d.job2";
+const joined="characters c LEFT JOIN character_details d ON c.id=d.character_id";
+const roleOf=c=>roles.includes(c.role)?c.role:"Non renseigné";
+const detailsForm=c=>'<label>Rôle<select name="role">'+["Non renseigné",...roles].map(v=>option(v,roleOf(c))).join("")+'</select></label><label>GearScore (facultatif, déclaré manuellement)<input type="number" name="gs" min="0" max="20000" value="'+e(c.gs??"")+'"></label><label>Métier principal<select name="job1">'+jobs.map(v=>option(v,c.job1||"Aucun")).join("")+'</select></label><label>Second métier<select name="job2">'+jobs.map(v=>option(v,c.job2||"Aucun")).join("")+'</select></label>';
+
 async function members(request, env, session, url) {
   const db = env.DB;
   const owner = session.user_id;
@@ -97,10 +107,11 @@ async function members(request, env, session, url) {
       is_main INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 0,
       UNIQUE(owner_id,name COLLATE NOCASE)
     )`),
-    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS one_main ON characters(owner_id) WHERE is_main=1")
+    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS one_main ON characters(owner_id) WHERE is_main=1"),
+    db.prepare("CREATE TABLE IF NOT EXISTS character_details (character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, role TEXT NOT NULL, gs INTEGER, job1 TEXT NOT NULL, job2 TEXT NOT NULL)")
   ]);
   const path = url.pathname;
-  const lookup = id => db.prepare("SELECT * FROM characters WHERE id=? AND owner_id=?").bind(id, owner).first();
+  const lookup = id => db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.id=? AND c.owner_id=?").bind(id, owner).first();
   const back = '<a href="/">Retour à mon espace</a>';
   const error = msg => page('<h2>Attention</h2><p>'+e(msg)+'</p>'+back);
   if (request.method === "POST") {
@@ -119,36 +130,47 @@ async function members(request, env, session, url) {
     const level=Number(f.get("level"));
     const main=f.get("main")==="yes"?1:0;
     const visible=f.get("visible")==="yes"?1:0;
+    const role=String(f.get("role")||"Non renseigné"), rawGS=String(f.get("gs")||"").trim(), gs=rawGS===""?null:Number(rawGS), job1=String(f.get("job1")||"Aucun"), job2=String(f.get("job2")||"Aucun");
+    if(!["Non renseigné",...roles].includes(role)|| (gs!==null&&(!Number.isInteger(gs)||gs<0||gs>20000))||!jobs.includes(job1)||!jobs.includes(job2)||(job1!=="Aucun"&&job1===job2)) return error("Vérifie le rôle, le GearScore et les métiers (deux métiers différents).");
     if(!/^[\p{L}][\p{L}' -]{1,23}$/u.test(name)||!races.includes(race)||!Object.hasOwn(classes,cl)||!classes[cl].includes(spec)||!Number.isInteger(level)||level<1||level>80) return error("Vérifie les informations du personnage.");
     if(id && !await lookup(id)) return error("Personnage introuvable.");
     if(!id && (await db.prepare("SELECT COUNT(*) AS n FROM characters WHERE owner_id=?").bind(owner).first()).n>=30) return error("Limite de 30 personnages atteinte.");
     const duplicate=await db.prepare("SELECT id FROM characters WHERE owner_id=? AND name=? COLLATE NOCASE AND id<>?").bind(owner,name,id).first();
     if(duplicate) return error("Ce personnage existe déjà.");
+    const characterId=id||crypto.randomUUID();
     const statements=[];
     if(main) statements.push(db.prepare("UPDATE characters SET is_main=0 WHERE owner_id=?").bind(owner));
     statements.push(id
       ? db.prepare("UPDATE characters SET name=?,race=?,class=?,spec=?,level=?,is_main=?,visible=? WHERE id=? AND owner_id=?").bind(name,race,cl,spec,level,main,visible,id,owner)
-      : db.prepare("INSERT INTO characters(id,owner_id,name,race,class,spec,level,is_main,visible) VALUES(?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),owner,name,race,cl,spec,level,main,visible));
+      : db.prepare("INSERT INTO characters(id,owner_id,name,race,class,spec,level,is_main,visible) VALUES(?,?,?,?,?,?,?,?,?)").bind(characterId,owner,name,race,cl,spec,level,main,visible));
+    statements.push(db.prepare("INSERT INTO character_details(character_id,role,gs,job1,job2) VALUES(?,?,?,?,?) ON CONFLICT(character_id) DO UPDATE SET role=excluded.role,gs=excluded.gs,job1=excluded.job1,job2=excluded.job2").bind(characterId,role,gs,job1,job2));
     await db.batch(statements);
     return redirect(BASE+"/");
   }
   if(request.method!=="GET") return new Response("Méthode refusée",{status:405});
-  const card = c => '<article><h3>'+e(c.name)+' '+(c.is_main?' · Principal':' · Reroll')+'</h3><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p></article>';
+  const card = c => {
+    const [color,icon]=classStyle[c.class]||["#d7baff","⚔️"];
+    const professions=[c.job1,c.job2].filter(v=>v&&v!=="Aucun");
+    return '<article style="border-left:4px solid '+color+'"><h3 style="color:'+color+'">'+icon+' '+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(e).join(' · '):'Non renseignés')+'</p></article>';
+  };
   if(path==="/roster"){
-    const rows=(await db.prepare("SELECT name,race,class,spec,level,is_main FROM characters WHERE visible=1 ORDER BY is_main DESC,name LIMIT 500").all()).results;
-    return page('<h2>🛡️ Roster de la guilde</h2><p>Personnages partagés volontairement par les membres.</p>'+ (rows.map(card).join("")||'<p>Aucun personnage partagé.</p>')+back);
+    const rows=(await db.prepare("SELECT c.name,c.race,c.class,c.spec,c.level,c.is_main,d.role,d.gs,d.job1,d.job2 FROM "+joined+" WHERE c.visible=1 ORDER BY c.is_main DESC,c.name").all()).results;
+    const filter=url.searchParams.get("role")||"Tous";
+    const shown=filter==="Tous"?rows:rows.filter(c=>roleOf(c)===filter);
+    const stats='<div class="stats">'+roles.map(r=>'<div><strong>'+rows.filter(c=>roleOf(c)===r).length+'</strong><br>'+r+'</div>').join("")+'</div><p>'+rows.length+' personnages partagés · '+rows.filter(c=>c.is_main).length+' principaux · '+rows.filter(c=>roleOf(c)==="Non renseigné").length+' sans rôle</p><form method="get" action="/roster"><label>Filtrer par rôle<select name="role">'+["Tous",...roles,"Non renseigné"].map(v=>option(v,filter)).join("")+'</select></label><button>Filtrer</button></form>';
+    return page('<h2>🛡️ Roster de la guilde</h2><p>Personnages partagés volontairement par les membres.</p>'+ stats+(shown.map(card).join("")||'<p>Aucun personnage correspondant.</p>')+back);
   }
   if(path==="/characters/edit"||path==="/characters/new"){
     const c=path.endsWith("edit")?await lookup(url.searchParams.get("id")||""):{name:"",race:races[0],class:"",spec:"",level:80};
     if(!c) return error("Personnage introuvable.");
-    return page('<h2>⚔️ '+(c.id?'Modifier':'Ajouter')+' un personnage</h2><form method="post" action="/characters/save"><input type="hidden" name="id" value="'+e(c.id||"")+'"><label>Nom<input name="name" required maxlength="24" value="'+e(c.name)+'"></label><label>Race<select name="race">'+races.map(r=>option(r,c.race)).join("")+'</select></label><label>Classe et spécialisation<select name="specialty" required><option value="">Choisir</option>'+Object.entries(classes).map(([cl,specs])=>'<optgroup label="'+e(cl)+'">'+specs.map(sp=>'<option value="'+e(cl+"|"+sp)+'"'+(cl===c.class&&sp===c.spec?' selected':'')+'>'+e(cl+" – "+sp)+'</option>').join("")+'</optgroup>').join("")+'</select></label><label>Niveau<input type="number" name="level" min="1" max="80" required value="'+e(c.level)+'"></label><label class="check"><input type="checkbox" name="main" value="yes" '+(c.is_main?'checked':'')+'> Personnage principal (remplace le précédent)</label><label class="check"><input type="checkbox" name="visible" value="yes" '+(c.visible?'checked':'')+'> Partager ce personnage dans le roster privé de la guilde</label><button>Enregistrer</button></form>'+back);
+    return page('<h2>⚔️ '+(c.id?'Modifier':'Ajouter')+' un personnage</h2><form method="post" action="/characters/save"><input type="hidden" name="id" value="'+e(c.id||"")+'"><label>Nom<input name="name" required maxlength="24" value="'+e(c.name)+'"></label><label>Race<select name="race">'+races.map(r=>option(r,c.race)).join("")+'</select></label><label>Classe et spécialisation<select name="specialty" required><option value="">Choisir</option>'+Object.entries(classes).map(([cl,specs])=>'<optgroup label="'+e(cl)+'">'+specs.map(sp=>'<option value="'+e(cl+"|"+sp)+'"'+(cl===c.class&&sp===c.spec?' selected':'')+'>'+e(cl+" – "+sp)+'</option>').join("")+'</optgroup>').join("")+'</select></label><label>Niveau<input type="number" name="level" min="1" max="80" required value="'+e(c.level)+'"></label>'+detailsForm(c)+'<label class="check"><input type="checkbox" name="main" value="yes" '+(c.is_main?'checked':'')+'> Personnage principal (remplace le précédent)</label><label class="check"><input type="checkbox" name="visible" value="yes" '+(c.visible?'checked':'')+'> Partager ce personnage dans le roster privé de la guilde</label><button>Enregistrer</button></form>'+back);
   }
   if(path==="/characters/delete"){
     const c=await lookup(url.searchParams.get("id")||"");
     if(!c)return error("Personnage introuvable.");
     return page('<h2>Supprimer '+e(c.name)+' ?</h2><p>Cette action est définitive.</p><form method="post" action="/characters/delete"><input type="hidden" name="id" value="'+e(c.id)+'"><label class="check"><input type="checkbox" name="confirm" value="yes" required> Je confirme</label><button>Supprimer</button></form>'+back);
   }
-  const rows=(await db.prepare("SELECT * FROM characters WHERE owner_id=? ORDER BY is_main DESC,name").bind(owner).all()).results;
+  const rows=(await db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.owner_id=? ORDER BY c.is_main DESC,c.name").bind(owner).all()).results;
   return page('<h2>Bienvenue, '+e(session.username)+' !</h2><p>⚔️ Ton accès membre est validé.</p><h2>Mes personnages</h2>'+ (rows.map(c=>card(c)+'<p class="visibility">'+(c.visible?'Visible dans le roster':'Privé')+'</p><div class="actions"><a href="/characters/edit?id='+e(c.id)+'">Modifier</a><a href="/characters/delete?id='+e(c.id)+'">Supprimer</a></div>').join("")||'<p>Ajoute ton premier personnage !</p>')+'<a href="/characters/new">＋ Ajouter un personnage</a><a href="/roster">🛡️ Roster de la guilde</a><form method="post" action="/auth/logout"><button>Se déconnecter</button></form>');
 }
 
