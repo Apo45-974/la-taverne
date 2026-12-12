@@ -56,6 +56,7 @@ function page(content) {
   label{display:block;text-align:left;margin:16px 0;color:#d9eaff} input:not([type=checkbox]),select{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #7188b5;border-radius:10px;background:#0c142b;color:#e3f5ff;font:16px system-ui} .check{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.check input{width:20px;height:20px;flex-shrink:0;accent-color:#a99df7} article{background:#0d162a;border:1px solid #53688e;border-radius:14px;padding:14px;margin-top:18px} h3{color:#d7baff;margin:6px 0} .actions{display:flex;gap:8px}.actions a{padding:10px;font-size:14px}.visibility{font-size:13px;margin:6px 0}
   .chip{display:inline-block;padding:4px 9px;margin:5px 3px;border:1px solid #7188b5;border-radius:20px;font-size:13px;color:#d9eaff}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stats div{padding:10px 4px;background:#0d162a;border:1px solid #53688e;border-radius:10px}.stats strong{font-size:24px;color:#b9edff}
   .character-name{display:flex;align-items:center;justify-content:center;gap:10px;overflow-wrap:anywhere}.character-name .class-icon{width:36px;height:36px;flex-shrink:0;border-radius:7px;border:1px solid currentColor;object-fit:cover}
+  .job-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;margin:4px;border:1px solid #53688e;border-radius:9px;color:#e3f5ff;font-size:14px}.job-icon{width:26px;height:26px;border-radius:5px;object-fit:cover;flex-shrink:0;vertical-align:middle}.artisan{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 0;border-top:1px solid #344565;text-align:left}.artisan span{display:flex;align-items:center;gap:8px;font-weight:bold;overflow-wrap:anywhere;max-width:100%}.artisan small{color:#c0cfe8}.job-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.job-heading .job-badge{font-size:16px;margin:0;border:0;padding:0}
   </style></head><body><main>
   <img src="https://la-taverne-wow.fr/logo-taverne-192.png" alt="La Taverne">
   <h1>Mon Espace Taverne</h1>
@@ -92,6 +93,9 @@ const classStyle = {
 "Guerrier":["#C79C6E","warrior"],"Paladin":["#F58CBA","paladin"],"Chasseur":["#ABD473","hunter"],"Voleur":["#FFF569","rogue"],"Prêtre":["#FFFFFF","priest"],"Chevalier de la mort":["#C41F3B","deathknight"],"Chaman":["#0070DE","shaman"],"Mage":["#69CCF0","mage"],"Démoniste":["#9482C9","warlock"],"Druide":["#FF7D0A","druid"]};
 const roles=["Tank","Heal","DPS"];
 const jobs=["Aucun","Alchimie","Couture","Enchantement","Forge","Herboristerie","Ingénierie","Joaillerie","Calligraphie","Dépeçage","Minage","Travail du cuir"];
+const jobIcons={"Alchimie":"trade_alchemy","Couture":"trade_tailoring","Enchantement":"trade_engraving","Forge":"trade_blacksmithing","Herboristerie":"spell_nature_naturetouchgrow","Ingénierie":"trade_engineering","Joaillerie":"inv_misc_gem_01","Calligraphie":"inv_inscription_tradeskill01","Dépeçage":"inv_misc_pelt_wolf_01","Minage":"trade_mining","Travail du cuir":"trade_leatherworking"};
+const jobBadge=j=>'<span class="job-badge">'+(jobIcons[j]?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/'+jobIcons[j]+'.jpg" alt="">':'')+e(j)+'</span>';
+const artisan=c=>{const [color,icon]=classStyle[c.class]||["#d7baff",""];return '<div class="artisan"><span style="color:'+color+'">'+(icon?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</span><small>'+e(c.class)+' · Niv. '+e(c.level)+'</small></div>'};
 const fields="c.*,d.role,d.gs,d.job1,d.job2";
 const joined="characters c LEFT JOIN character_details d ON c.id=d.character_id";
 const roleOf=c=>roles.includes(c.role)?c.role:"Non renseigné";
@@ -152,14 +156,23 @@ async function members(request, env, session, url) {
   const card = c => {
     const [color,icon]=classStyle[c.class]||["#d7baff",""];
     const professions=[c.job1,c.job2].filter(v=>v&&v!=="Aucun");
-    return '<article style="border-left:4px solid '+color+'"><h3 class="character-name" style="color:'+color+'">'+(icon?'<img class="class-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(e).join(' · '):'Non renseignés')+'</p></article>';
+    return '<article style="border-left:4px solid '+color+'"><h3 class="character-name" style="color:'+color+'">'+(icon?'<img class="class-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(jobBadge).join(' '):'Non renseignés')+'</p></article>';
   };
+  if(path==="/metiers"){
+    const rows=(await db.prepare("SELECT c.name,c.class,c.level,d.job1,d.job2 FROM "+joined+" WHERE c.visible=1 ORDER BY c.name COLLATE NOCASE").all()).results;
+    const selected=url.searchParams.get("job")||"Tous";
+    const list=jobs.filter(j=>j!=="Aucun");
+    const groups=list.map(j=>({job:j,people:rows.filter(c=>c.job1===j||c.job2===j)}));
+    const visibleGroups=groups.filter(g=>selected==="Tous"||selected===g.job);
+    const count=groups.filter(g=>g.people.length).length;
+    return page('<h2>🔨 Métiers de la guilde</h2><p>Retrouve les artisans et récolteurs qui partagent leurs personnages.</p><p>'+count+' / '+list.length+' métiers représentés · '+rows.filter(c=>list.includes(c.job1)||list.includes(c.job2)).length+' personnages avec métier</p><form method="get" action="/metiers"><label>Rechercher un métier<select name="job">'+["Tous",...list].map(j=>option(j,selected)).join("")+'</select></label><button>Afficher</button></form>'+visibleGroups.map(g=>'<article><div class="job-heading"><h3>'+jobBadge(g.job)+'</h3><span class="chip">'+g.people.length+'</span></div>'+(g.people.map(artisan).join("")||'<p>Aucun personnage inscrit.</p>')+'</article>').join("")+'<a href="/roster">🛡️ Roster de la guilde</a>'+back);
+  }
   if(path==="/roster"){
     const rows=(await db.prepare("SELECT c.name,c.race,c.class,c.spec,c.level,c.is_main,d.role,d.gs,d.job1,d.job2 FROM "+joined+" WHERE c.visible=1 ORDER BY c.is_main DESC,c.name").all()).results;
     const filter=url.searchParams.get("role")||"Tous";
     const shown=filter==="Tous"?rows:rows.filter(c=>roleOf(c)===filter);
     const stats='<div class="stats">'+roles.map(r=>'<div><strong>'+rows.filter(c=>roleOf(c)===r).length+'</strong><br>'+r+'</div>').join("")+'</div><p>'+rows.length+' personnages partagés · '+rows.filter(c=>c.is_main).length+' principaux · '+rows.filter(c=>roleOf(c)==="Non renseigné").length+' sans rôle</p><form method="get" action="/roster"><label>Filtrer par rôle<select name="role">'+["Tous",...roles,"Non renseigné"].map(v=>option(v,filter)).join("")+'</select></label><button>Filtrer</button></form>';
-    return page('<h2>🛡️ Roster de la guilde</h2><p>Personnages partagés volontairement par les membres.</p>'+ stats+(shown.map(card).join("")||'<p>Aucun personnage correspondant.</p>')+back);
+    return page('<h2>🛡️ Roster de la guilde</h2><p>Personnages partagés volontairement par les membres.</p>'+ stats+(shown.map(card).join("")||'<p>Aucun personnage correspondant.</p>')+'<a href="/metiers">🔨 Métiers de la guilde</a>'+back);
   }
   if(path==="/characters/edit"||path==="/characters/new"){
     const c=path.endsWith("edit")?await lookup(url.searchParams.get("id")||""):{name:"",race:races[0],class:"",spec:"",level:80};
@@ -172,7 +185,7 @@ async function members(request, env, session, url) {
     return page('<h2>Supprimer '+e(c.name)+' ?</h2><p>Cette action est définitive.</p><form method="post" action="/characters/delete"><input type="hidden" name="id" value="'+e(c.id)+'"><label class="check"><input type="checkbox" name="confirm" value="yes" required> Je confirme</label><button>Supprimer</button></form>'+back);
   }
   const rows=(await db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.owner_id=? ORDER BY c.is_main DESC,c.name").bind(owner).all()).results;
-  return page('<h2>Bienvenue, '+e(session.username)+' !</h2><p>⚔️ Ton accès membre est validé.</p><h2>Mes personnages</h2>'+ (rows.map(c=>card(c)+'<p class="visibility">'+(c.visible?'Visible dans le roster':'Privé')+'</p><div class="actions"><a href="/characters/edit?id='+e(c.id)+'">Modifier</a><a href="/characters/delete?id='+e(c.id)+'">Supprimer</a></div>').join("")||'<p>Ajoute ton premier personnage !</p>')+'<a href="/characters/new">＋ Ajouter un personnage</a><a href="/roster">🛡️ Roster de la guilde</a><form method="post" action="/auth/logout"><button>Se déconnecter</button></form>');
+  return page('<h2>Bienvenue, '+e(session.username)+' !</h2><p>⚔️ Ton accès membre est validé.</p><h2>Mes personnages</h2>'+ (rows.map(c=>card(c)+'<p class="visibility">'+(c.visible?'Visible dans le roster':'Privé')+'</p><div class="actions"><a href="/characters/edit?id='+e(c.id)+'">Modifier</a><a href="/characters/delete?id='+e(c.id)+'">Supprimer</a></div>').join("")||'<p>Ajoute ton premier personnage !</p>')+'<a href="/characters/new">＋ Ajouter un personnage</a><a href="/roster">🛡️ Roster de la guilde</a><a href="/metiers">🔨 Métiers de la guilde</a><form method="post" action="/auth/logout"><button>Se déconnecter</button></form>');
 }
 
 export default {
