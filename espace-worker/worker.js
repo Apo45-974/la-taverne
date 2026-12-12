@@ -58,6 +58,7 @@ function page(content) {
   .character-name{display:flex;align-items:center;justify-content:center;gap:10px;overflow-wrap:anywhere}.character-name .class-icon{width:36px;height:36px;flex-shrink:0;border-radius:7px;border:1px solid currentColor;object-fit:cover}
   .job-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;margin:4px;border:1px solid #53688e;border-radius:9px;color:#e3f5ff;font-size:14px}.job-icon{width:26px;height:26px;border-radius:5px;object-fit:cover;flex-shrink:0;vertical-align:middle}.artisan{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 0;border-top:1px solid #344565;text-align:left}.artisan span{display:flex;align-items:center;gap:8px;font-weight:bold;overflow-wrap:anywhere;max-width:100%}.artisan small{color:#c0cfe8}.job-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.job-heading .job-badge{font-size:16px;margin:0;border:0;padding:0}
   .artisan span{flex-wrap:wrap}.artisan .main-label{font-size:13px;font-weight:normal;font-style:normal;color:#c0cfe8}
+  textarea{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #7188b5;border-radius:10px;background:#0c142b;color:#e3f5ff;font:16px system-ui;resize:vertical}.prof-info{font-size:14px;color:#c0cfe8;line-height:1.55;padding:5px 0 12px;overflow-wrap:anywhere}.recipes{white-space:pre-wrap}.max-prof{color:#ffdc88;font-weight:bold}
   </style></head><body><main>
   <img src="https://la-taverne-wow.fr/logo-taverne-192.png" alt="La Taverne">
   <h1>Mon Espace Taverne</h1>
@@ -97,10 +98,15 @@ const jobs=["Aucun","Alchimie","Couture","Enchantement","Forge","Herboristerie",
 const jobIcons={"Alchimie":"trade_alchemy","Couture":"trade_tailoring","Enchantement":"trade_engraving","Forge":"trade_blacksmithing","Herboristerie":"spell_nature_naturetouchgrow","Ingénierie":"trade_engineering","Joaillerie":"inv_misc_gem_01","Calligraphie":"inv_inscription_tradeskill01","Dépeçage":"inv_misc_pelt_wolf_01","Minage":"trade_mining","Travail du cuir":"trade_leatherworking"};
 const jobBadge=j=>'<span class="job-badge">'+(jobIcons[j]?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/'+jobIcons[j]+'.jpg" alt="">':'')+e(j)+'</span>';
 const artisan=c=>{const [color,icon]=classStyle[c.class]||["#d7baff",""];return '<div class="artisan"><span style="color:'+color+'">'+(icon?'<img class="job-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+(c.is_main?'': ' <em class="main-label">('+e(c.main_name||"Main non renseigné ou privé")+')</em>')+'</span><small>'+e(c.class)+' · Niv. '+e(c.level)+'</small></div>'};
-const fields="c.*,d.role,d.gs,d.job1,d.job2";
-const joined="characters c LEFT JOIN character_details d ON c.id=d.character_id";
+const profFields=["skill1","special1","recipes1","skill2","special2","recipes2"];
+const profColumns=profFields.map(k=>"p."+k).join(",");
+const profForm=(c,n)=>'<label>Niveau du métier '+n+' (1–450)<input type="number" name="skill'+n+'" min="1" max="450" value="'+e(c["skill"+n]??"")+'"></label><label>Spécialisation (facultative)<input name="special'+n+'" maxlength="100" value="'+e(c["special"+n]||"")+'"></label><label>Recettes et patrons rares (facultatif)<textarea name="recipes'+n+'" maxlength="1000" rows="3">'+e(c["recipes"+n]||"")+'</textarea></label>';
+const profInfo=(c,j)=>{const n=c.job1===j?1:2;return {skill:c["skill"+n],special:c["special"+n],recipes:c["recipes"+n]}};
+const profDisplay=(c,j)=>{const p=profInfo(c,j);return '<div class="prof-info">'+(p.skill==null?'Niveau non renseigné':e(p.skill)+' / 450')+(p.skill===450?' <span class="max-prof">★ Maître artisan</span>':'')+(p.special?'<div>'+e(p.special)+'</div>':'')+(p.recipes?'<div class="recipes">Recettes rares : '+e(p.recipes)+'</div>':'')+'</div>'};
+const fields="c.*,d.role,d.gs,d.job1,d.job2,"+profColumns;
+const joined="characters c LEFT JOIN character_details d ON c.id=d.character_id LEFT JOIN profession_details p ON c.id=p.character_id";
 const roleOf=c=>roles.includes(c.role)?c.role:"Non renseigné";
-const detailsForm=c=>'<label>Rôle<select name="role">'+["Non renseigné",...roles].map(v=>option(v,roleOf(c))).join("")+'</select></label><label>GearScore (facultatif, déclaré manuellement)<input type="number" name="gs" min="0" max="20000" value="'+e(c.gs??"")+'"></label><label>Métier principal<select name="job1">'+jobs.map(v=>option(v,c.job1||"Aucun")).join("")+'</select></label><label>Second métier<select name="job2">'+jobs.map(v=>option(v,c.job2||"Aucun")).join("")+'</select></label>';
+const detailsForm=c=>'<label>Rôle<select name="role">'+["Non renseigné",...roles].map(v=>option(v,roleOf(c))).join("")+'</select></label><label>GearScore (facultatif, déclaré manuellement)<input type="number" name="gs" min="0" max="20000" value="'+e(c.gs??"")+'"></label><label>Métier principal<select name="job1">'+jobs.map(v=>option(v,c.job1||"Aucun")).join("")+'</select></label><p>Informations déclarées manuellement : actualise-les si tu changes de métier.</p>'+profForm(c,1)+'<label>Second métier<select name="job2">'+jobs.map(v=>option(v,c.job2||"Aucun")).join("")+'</select></label>'+profForm(c,2);
 
 async function members(request, env, session, url) {
   const db = env.DB;
@@ -114,7 +120,8 @@ async function members(request, env, session, url) {
       UNIQUE(owner_id,name COLLATE NOCASE)
     )`),
     db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS one_main ON characters(owner_id) WHERE is_main=1"),
-    db.prepare("CREATE TABLE IF NOT EXISTS character_details (character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, role TEXT NOT NULL, gs INTEGER, job1 TEXT NOT NULL, job2 TEXT NOT NULL)")
+    db.prepare("CREATE TABLE IF NOT EXISTS character_details (character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, role TEXT NOT NULL, gs INTEGER, job1 TEXT NOT NULL, job2 TEXT NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS profession_details (character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,skill1 INTEGER,special1 TEXT,recipes1 TEXT,skill2 INTEGER,special2 TEXT,recipes2 TEXT)")
   ]);
   const path = url.pathname;
   const lookup = id => db.prepare("SELECT "+fields+" FROM "+joined+" WHERE c.id=? AND c.owner_id=?").bind(id, owner).first();
@@ -143,6 +150,12 @@ async function members(request, env, session, url) {
     if(!id && (await db.prepare("SELECT COUNT(*) AS n FROM characters WHERE owner_id=?").bind(owner).first()).n>=30) return error("Limite de 30 personnages atteinte.");
     const duplicate=await db.prepare("SELECT id FROM characters WHERE owner_id=? AND name=? COLLATE NOCASE AND id<>?").bind(owner,name,id).first();
     if(duplicate) return error("Ce personnage existe déjà.");
+    const pv=[];
+    for(const n of [1,2]){
+      const raw=String(f.get("skill"+n)||"").trim(), skill=raw===""?null:Number(raw), special=String(f.get("special"+n)||"").trim(), recipes=String(f.get("recipes"+n)||"").trim();
+      if((skill!==null&&(!Number.isInteger(skill)||skill<1||skill>450))||special.length>100||recipes.length>1000) return error("Vérifie les niveaux et les informations des métiers.");
+      pv.push((n===1?job1:job2)==="Aucun"?null:skill,(n===1?job1:job2)==="Aucun"?"":special,(n===1?job1:job2)==="Aucun"?"":recipes);
+    }
     const characterId=id||crypto.randomUUID();
     const statements=[];
     if(main) statements.push(db.prepare("UPDATE characters SET is_main=0 WHERE owner_id=?").bind(owner));
@@ -150,6 +163,7 @@ async function members(request, env, session, url) {
       ? db.prepare("UPDATE characters SET name=?,race=?,class=?,spec=?,level=?,is_main=?,visible=? WHERE id=? AND owner_id=?").bind(name,race,cl,spec,level,main,visible,id,owner)
       : db.prepare("INSERT INTO characters(id,owner_id,name,race,class,spec,level,is_main,visible) VALUES(?,?,?,?,?,?,?,?,?)").bind(characterId,owner,name,race,cl,spec,level,main,visible));
     statements.push(db.prepare("INSERT INTO character_details(character_id,role,gs,job1,job2) VALUES(?,?,?,?,?) ON CONFLICT(character_id) DO UPDATE SET role=excluded.role,gs=excluded.gs,job1=excluded.job1,job2=excluded.job2").bind(characterId,role,gs,job1,job2));
+    statements.push(db.prepare("INSERT INTO profession_details(character_id,skill1,special1,recipes1,skill2,special2,recipes2) VALUES(?,?,?,?,?,?,?) ON CONFLICT(character_id) DO UPDATE SET skill1=excluded.skill1,special1=excluded.special1,recipes1=excluded.recipes1,skill2=excluded.skill2,special2=excluded.special2,recipes2=excluded.recipes2").bind(characterId,...pv));
     await db.batch(statements);
     return redirect(BASE+"/");
   }
@@ -157,19 +171,20 @@ async function members(request, env, session, url) {
   const card = c => {
     const [color,icon]=classStyle[c.class]||["#d7baff",""];
     const professions=[c.job1,c.job2].filter(v=>v&&v!=="Aucun");
-    return '<article style="border-left:4px solid '+color+'"><h3 class="character-name" style="color:'+color+'">'+(icon?'<img class="class-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><p>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(jobBadge).join(' '):'Non renseignés')+'</p></article>';
+    return '<article style="border-left:4px solid '+color+'"><h3 class="character-name" style="color:'+color+'">'+(icon?'<img class="class-icon" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_'+icon+'.jpg" alt="">':'')+e(c.name)+'</h3><span class="chip">'+(c.is_main?'Principal':'Reroll')+'</span><span class="chip">'+e(roleOf(c))+'</span><p>'+e(c.race)+' · '+e(c.class)+'<br>'+e(c.spec)+' · Niveau '+e(c.level)+'</p><div>💎 GearScore : '+(c.gs==null?'Non renseigné':e(c.gs))+'<br>🔨 Métiers : '+(professions.length?professions.map(j=>'<div>'+jobBadge(j)+profDisplay(c,j)+'</div>').join(' '):'Non renseignés')+'</div></article>';
   };
   if(path==="/metiers"){
-    const rows=(await db.prepare("SELECT c.name,c.class,c.level,c.is_main,d.job1,d.job2,(SELECT m.name FROM characters m WHERE m.owner_id=c.owner_id AND m.is_main=1 AND m.visible=1) AS main_name FROM "+joined+" WHERE c.visible=1 ORDER BY c.name COLLATE NOCASE").all()).results;
+    const rows=(await db.prepare("SELECT c.name,c.class,c.level,c.is_main,d.job1,d.job2,"+profColumns+",(SELECT m.name FROM characters m WHERE m.owner_id=c.owner_id AND m.is_main=1 AND m.visible=1) AS main_name FROM "+joined+" WHERE c.visible=1 ORDER BY c.name COLLATE NOCASE").all()).results;
     const selected=url.searchParams.get("job")||"Tous";
     const list=jobs.filter(j=>j!=="Aucun");
-    const groups=list.map(j=>({job:j,people:rows.filter(c=>c.job1===j||c.job2===j)}));
+    const experience=url.searchParams.get("experience")||"Tous";
+    const groups=list.map(j=>({job:j,people:rows.filter(c=>c.job1===j||c.job2===j).filter(c=>experience==="450"?profInfo(c,j).skill===450:experience==="400"?profInfo(c,j).skill>=400:true).sort((a,b)=>(profInfo(b,j).skill??0)-(profInfo(a,j).skill??0))}));
     const visibleGroups=groups.filter(g=>selected==="Tous"||selected===g.job);
-    const count=groups.filter(g=>g.people.length).length;
-    return page('<h2>🔨 Métiers de la guilde</h2><p>Retrouve les artisans et récolteurs qui partagent leurs personnages.</p><p>'+count+' / '+list.length+' métiers représentés · '+rows.filter(c=>list.includes(c.job1)||list.includes(c.job2)).length+' personnages avec métier</p><form method="get" action="/metiers"><label>Rechercher un métier<select name="job">'+["Tous",...list].map(j=>option(j,selected)).join("")+'</select></label><button>Afficher</button></form>'+visibleGroups.map(g=>'<article><div class="job-heading"><h3>'+jobBadge(g.job)+'</h3><span class="chip">'+g.people.length+'</span></div>'+(g.people.map(artisan).join("")||'<p>Aucun personnage inscrit.</p>')+'</article>').join("")+'<a href="/roster">🛡️ Roster de la guilde</a>'+back);
+    const count=list.filter(j=>rows.some(c=>c.job1===j||c.job2===j)).length;
+    return page('<h2>🔨 Métiers de la guilde</h2><p>Retrouve les artisans et récolteurs qui partagent leurs personnages.</p><p>'+count+' / '+list.length+' métiers représentés · '+rows.filter(c=>list.includes(c.job1)||list.includes(c.job2)).length+' personnages avec métier</p><form method="get" action="/metiers"><label>Rechercher un métier<select name="job">'+["Tous",...list].map(j=>option(j,selected)).join("")+'</select></label><label>Expérience<select name="experience">'+[['Tous','Tous les niveaux'],['400','400 et plus'],['450','450 / 450']].map(([v,t])=>'<option value="'+v+'"'+(v===experience?' selected':'')+'>'+t+'</option>').join("")+'</select></label><button>Afficher</button></form>'+visibleGroups.map(g=>'<article><div class="job-heading"><h3>'+jobBadge(g.job)+'</h3><span class="chip">'+g.people.length+'</span></div>'+(g.people.map(c=>artisan(c)+profDisplay(c,g.job)).join("")||'<p>Aucun personnage inscrit.</p>')+'</article>').join("")+'<a href="/roster">🛡️ Roster de la guilde</a>'+back);
   }
   if(path==="/roster"){
-    const rows=(await db.prepare("SELECT c.name,c.race,c.class,c.spec,c.level,c.is_main,d.role,d.gs,d.job1,d.job2 FROM "+joined+" WHERE c.visible=1 ORDER BY c.is_main DESC,c.name").all()).results;
+    const rows=(await db.prepare("SELECT c.name,c.race,c.class,c.spec,c.level,c.is_main,d.role,d.gs,d.job1,d.job2,"+profColumns+" FROM "+joined+" WHERE c.visible=1 ORDER BY c.is_main DESC,c.name").all()).results;
     const filter=url.searchParams.get("role")||"Tous";
     const shown=filter==="Tous"?rows:rows.filter(c=>roleOf(c)===filter);
     const stats='<div class="stats">'+roles.map(r=>'<div><strong>'+rows.filter(c=>roleOf(c)===r).length+'</strong><br>'+r+'</div>').join("")+'</div><p>'+rows.length+' personnages partagés · '+rows.filter(c=>c.is_main).length+' principaux · '+rows.filter(c=>roleOf(c)==="Non renseigné").length+' sans rôle</p><form method="get" action="/roster"><label>Filtrer par rôle<select name="role">'+["Tous",...roles,"Non renseigné"].map(v=>option(v,filter)).join("")+'</select></label><button>Filtrer</button></form>';
