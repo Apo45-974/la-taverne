@@ -22,7 +22,11 @@ else if(status)status.textContent='Le mode hors connexion n’est pas pris en ch
     const link = document.createElement("a");
     link.href = url;
     link.innerHTML = '<span class="nav-icon" aria-hidden="true">👤<img src="./logo-taverne-192.png" alt=""></span><span>Mon Espace Taverne</span>';
-    link.style.gridColumn = "1 / -1";
+    link.style.setProperty("grid-column", "1 / -1", "important");
+link.style.setProperty("width", "100%", "important");
+link.style.setProperty("max-width", "none", "important");
+link.style.setProperty("flex", "0 0 100%", "important");
+link.style.setProperty("box-sizing", "border-box", "important");
     link.style.borderColor = "#b78aff";
     nav.appendChild(link);
   });
